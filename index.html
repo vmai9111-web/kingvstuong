@@ -1,0 +1,205 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cờ Vua ⚔ Cờ Tướng</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(#6fd3ff,#d6f4ff 60%,#9be58f 60%,#6cc96a) fixed;color:#1d2b53;font-family:"Baloo 2","Fredoka","Comic Sans MS",system-ui,sans-serif;font-weight:600;display:flex;flex-direction:column;align-items:center;padding:10px}
+h1{margin:2px 0 0;font-size:30px;color:#fff;letter-spacing:1px;text-shadow:-2px -2px 0 #1d2b53,2px -2px 0 #1d2b53,-2px 2px 0 #1d2b53,2px 2px 0 #1d2b53,0 5px 0 #1d2b53;animation:wob 2.4s ease-in-out infinite}
+@keyframes wob{50%{transform:rotate(-1.5deg) scale(1.04)}}
+#st{margin:8px;padding:3px 18px;border-radius:22px;background:#fff;border:3px solid #1d2b53;box-shadow:0 4px 0 #1d2b53;min-height:36px;text-align:center;line-height:1.3}
+canvas{width:min(94vw,74vh);height:min(94vw,74vh);border:7px solid #3b2314;border-radius:24px;box-shadow:0 8px 0 #2a190e,0 20px 40px #0006;touch-action:manipulation}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:14px 10px}
+button{font:inherit;font-weight:800;background:#ffd23f;border:3px solid #1d2b53;border-radius:14px;padding:5px 14px;color:#1d2b53;cursor:pointer;font-size:16px;box-shadow:0 4px 0 #1d2b53;transition:transform .1s}
+button:hover{transform:translateY(-2px) rotate(-1deg)}button:active{transform:translateY(3px);box-shadow:0 1px 0 #1d2b53}
+.bar button:nth-child(2){background:#3bceac}.bar button:nth-child(3){background:#ff8fab}.bar button:nth-child(4){background:#b9a3ff}
+#ov{position:fixed;inset:0;background:radial-gradient(circle at 50% 35%,#8fe3ffee,#4f9dffee);display:flex;align-items:center;justify-content:center;z-index:5;overflow:hidden}
+#ov.h{display:none}
+.fl{position:absolute;bottom:-70px;font-style:normal;font-size:52px;opacity:.5;color:#fff;text-shadow:0 3px 0 #1d2b5366;animation:up 10s linear infinite}
+@keyframes up{to{transform:translateY(-115vh) rotate(360deg)}}
+.card{position:relative;background:#fffdf5;border:5px solid #1d2b53;border-radius:30px;padding:22px;max-width:430px;width:92%;text-align:center;box-shadow:0 10px 0 #1d2b53;animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.5);opacity:0}}
+.card button{display:block;width:100%;margin:12px 0;padding:10px;font-size:18px}
+.card button:nth-of-type(1){background:#3bceac}.card button:nth-of-type(2){background:#ffd23f}.card button:nth-of-type(3){background:#ff8fab}
+.card h2,.card h3{margin:0 0 12px;font-size:26px;animation:wob 2.4s ease-in-out infinite}
+input{width:100%;padding:10px;border-radius:14px;border:4px solid #1d2b53;font:inherit;font-size:24px;font-weight:800;text-align:center;letter-spacing:5px;text-transform:uppercase}
+.code{font-size:40px;letter-spacing:6px;color:#ff5d8f;font-weight:800;margin:8px;text-shadow:0 3px 0 #1d2b53}
+small{opacity:.7}
+#sy{background:#4cc9f0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9;background:#fff;border:3px solid #1d2b53;border-radius:18px;box-shadow:0 4px 0 #1d2b53;padding:8px 18px;max-width:90vw;text-align:center;display:none}
+</style></head><body>
+<h1>♞ Cờ Vua ⚔ Cờ Tướng 傌</h1>
+<div id="st"></div>
+<canvas id="cv"></canvas>
+<div class="bar"><button onclick="menu()">☰ Menu</button><button onclick="newBtn()">↻ Ván mới</button><button onclick="flipB()">⇅ Xoay bàn</button><button onclick="help()">? Luật</button><button id="sy" onclick="syncBtn()" style="display:none">🔄 Đồng bộ</button></div>
+<div id="toast"></div>
+<div id="ov" class="h"></div>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),x=cv.getContext('2d'),S=80,dpr=Math.min(window.devicePixelRatio||1,2);
+cv.width=cv.height=640*dpr;
+const NM={w:'Cờ Vua (Trắng)',r:'Cờ Tướng (Đỏ)'},C=['#ff5d8f','#ffd23f','#3bceac','#4cc9f0','#b388ff'];
+let G,sel=null,mv=[],last=null,over=false,flip=false,on=false,my=null,conn=null,peer=null,isHost=false;
+let T=0,lt=0,an=null,Q=[],PT=[],sq=null,shake=-1e4,winSide=null,chk=false,pend=0;
+const Z=(r,c)=>[((flip?7-c:c)+.5)*S,((flip?7-r:r)+.5)*S],E=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+function init(){const b=Array.from({length:8},()=>Array(8).fill(null));
+ [...'RNBQKBNR'].forEach((t,c)=>{b[7][c]='w'+t;b[6][c]='wP'});
+ [...'RHEAGEHR'].forEach((t,c)=>b[0][c]='r'+t);
+ b[1][1]=b[1][6]='rC';b[1][4]='rA';[0,2,3,4,5,7].forEach(c=>b[2][c]='rS');return b}
+// ---- luật di chuyển ----
+function ps(s,r,c){const b=s.b,p=b[r][c],o=p[0],out=[];
+ const ok=(a,d)=>a>=0&&a<8&&d>=0&&d<8,em=(a,d)=>!b[a][d],en=(a,d)=>b[a][d]&&b[a][d][0]!=o;
+ const add=(a,d,sp)=>out.push({fr:r,fc:c,tr:a,tc:d,sp}),st=(a,d)=>{if(ok(a,d)&&(em(a,d)||en(a,d)))add(a,d)};
+ const sl=ds=>{for(const[u,v]of ds){let a=r+u,d=c+v;while(ok(a,d)){if(em(a,d))add(a,d);else{if(en(a,d))add(a,d);break}a+=u;d+=v}}};
+ const O=[[1,0],[-1,0],[0,1],[0,-1]],D=[[1,1],[1,-1],[-1,1],[-1,-1]],pal=(a,d)=>a>=0&&a<3&&d>2&&d<6;
+ switch(p){
+ case 'wP':{const f=r-1;if(f<0)break;const sp=f?0:'pr';if(em(f,c)){add(f,c,sp);if(r==6&&em(4,c))add(4,c)}
+  for(const dc of[-1,1])if(ok(f,c+dc)&&en(f,c+dc))add(f,c+dc,sp);break}
+ case 'wN':[[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]].forEach(([u,v])=>st(r+u,c+v));break;
+ case 'wB':sl(D);break;
+ case 'wR':case 'rR':sl(O);break;
+ case 'wQ':sl([...O,...D]);break;
+ case 'wK':[...O,...D].forEach(([u,v])=>st(r+u,c+v));break;
+ case 'rG':O.forEach(([u,v])=>pal(r+u,c+v)&&st(r+u,c+v));break;
+ case 'rA':D.forEach(([u,v])=>pal(r+u,c+v)&&st(r+u,c+v));break;
+ case 'rE':D.forEach(([u,v])=>{const a=r+2*u,d=c+2*v;if(ok(a,d)&&a<4&&em(r+u,c+v))st(a,d)});break;
+ case 'rH':O.forEach(([u,v])=>{if(!ok(r+u,c+v)||!em(r+u,c+v))return;(u?[[2*u,1],[2*u,-1]]:[[1,2*v],[-1,2*v]]).forEach(([a,d])=>st(r+a,c+d))});break;
+ case 'rC':for(const[u,v]of O){let a=r+u,d=c+v;while(ok(a,d)&&em(a,d)){add(a,d);a+=u;d+=v}a+=u;d+=v;
+  while(ok(a,d)){if(!em(a,d)){if(en(a,d))add(a,d);break}a+=u;d+=v}}break;
+ case 'rS':st(r+1,c);if(r>3){st(r,c-1);st(r,c+1)}break;
+ }return out}
+function ap(s,m){const b=s.b.map(r=>r.slice()),p=b[m.fr][m.fc];b[m.fr][m.fc]=null;b[m.tr][m.tc]=m.sp=='pr'?'wQ':p;
+ if(m.sp=='cK'){b[7][5]=b[7][7];b[7][7]=null}if(m.sp=='cQ'){b[7][3]=b[7][0];b[7][0]=null}
+ const cr={...s.cr};if(p=='wK')cr.K=cr.Q=0;
+ if((m.fr==7&&m.fc==7)||(m.tr==7&&m.tc==7))cr.K=0;if((m.fr==7&&m.fc==0)||(m.tr==7&&m.tc==0))cr.Q=0;
+ return{b,turn:s.turn=='w'?'r':'w',cr}}
+function ck(s,o){const k=o=='w'?'wK':'rG',e=o=='w'?'r':'w';let kr=-1,kc=-1;
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(s.b[r][c]==k){kr=r;kc=c}
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=s.b[r][c];if(p&&p[0]==e&&ps(s,r,c).some(m=>m.tr==kr&&m.tc==kc))return true}return false}
+function lg(s,r,c){const p=s.b[r][c],o=p[0],L=ps(s,r,c).filter(m=>!ck(ap(s,m),o));
+ if(p=='wK'&&r==7&&c==4&&!ck(s,'w')){const b=s.b,t=(tc,sp)=>!ck(ap(s,{fr:7,fc:4,tr:7,tc,sp}),'w');
+  if(s.cr.K&&b[7][7]=='wR'&&!b[7][5]&&!b[7][6]&&t(5)&&t(6,'cK'))L.push({fr:7,fc:4,tr:7,tc:6,sp:'cK'});
+  if(s.cr.Q&&b[7][0]=='wR'&&!b[7][1]&&!b[7][2]&&!b[7][3]&&t(3)&&t(2,'cQ'))L.push({fr:7,fc:4,tr:7,tc:2,sp:'cQ'})}
+ return L}
+function all(s){const L=[];for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(s.b[r][c]&&s.b[r][c][0]==s.turn)L.push(...lg(s,r,c));return L}
+// ---- vẽ hoạt hình ----
+function piece(p,cx,cy,o){o=o||{};const w=p[0]=='w',ink=w?'#1d2b53':'#7a1f12',lf=o.lf||0;
+ x.save();x.fillStyle='rgba(0,0,0,'+(.3-lf*.008)+')';x.beginPath();x.ellipse(cx,cy+29,27-lf*.4,8-lf*.12,0,0,7);x.fill();
+ x.translate(cx,cy-lf);x.scale(o.sx||1,o.sy||1);
+ const g=x.createRadialGradient(-10,-12,3,0,0,36);g.addColorStop(0,w?'#fff':'#fff6c9');g.addColorStop(1,w?'#9fd0ff':'#ffa94d');
+ x.lineWidth=5;x.strokeStyle=ink;x.fillStyle=g;x.beginPath();x.arc(0,0,33,0,7);x.fill();x.stroke();
+ x.fillStyle='rgba(255,255,255,.75)';x.beginPath();x.ellipse(-15,-21,8,4.5,-.6,0,7);x.fill();
+ const bl=((T/1000+(o.sd||0))%4)<.12;x.lineWidth=2.5;
+ for(const d of[-11,11]){x.fillStyle='#fff';x.beginPath();x.ellipse(d,-12,6,bl?1:7.5,0,0,7);x.fill();x.stroke();if(!bl){x.fillStyle=ink;x.beginPath();x.arc(d,-11,3.3,0,7);x.fill()}}
+ x.fillStyle='rgba(255,90,120,.45)';for(const d of[-22,22]){x.beginPath();x.ellipse(d,-1,5,3,0,0,7);x.fill()}
+ x.textAlign='center';x.textBaseline='middle';x.fillStyle=w?ink:'#c1121f';
+ if(w){x.font='32px "Segoe UI Symbol","Noto Sans Symbols 2",serif';x.fillText('♚♛♜♝♞♟'['KQRBNP'.indexOf(p[1])]+'\uFE0E',0,13)}
+ else{x.font='bold 30px "KaiTi","Noto Serif CJK SC","Microsoft YaHei",serif';x.fillText('帥仕相傌俥炮兵'['GAEHRCS'.indexOf(p[1])],0,13)}
+ x.restore()}
+function draw(){if(!G)return;const t=T/1000,sh=T-shake<260?(1-(T-shake)/260)*7:0;
+ x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,640,640);x.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);
+ x.fillStyle='#5a3a22';x.fillRect(-20,-20,680,680);
+ const rr=(r,c,col)=>{const[a,b]=Z(r,c);x.fillStyle=col;x.beginPath();x.roundRect(a-S/2+2,b-S/2+2,S-4,S-4,12);x.fill()};
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)rr(r,c,r<4?((r+c)%2?'#ffb77a':'#ffe0b0'):((r+c)%2?'#8fd694':'#d4f5c4'));
+ x.save();x.globalAlpha=.9;x.fillStyle='#38bdf8';x.beginPath();x.moveTo(0,4*S-10);
+ for(let i=0;i<=640;i+=10)x.lineTo(i,4*S-10+Math.sin(i/22+t*2.5)*4);
+ for(let i=640;i>=0;i-=10)x.lineTo(i,4*S+10+Math.sin(i/22+t*2.5+1)*4);x.fill();x.restore();
+ x.fillStyle='#fff';x.font='bold 15px "Baloo 2","KaiTi","Microsoft YaHei",serif';x.textAlign='center';x.textBaseline='middle';
+ x.fillText('楚 河',160,4*S);x.fillText('漢 界',480,4*S);
+ x.strokeStyle='#a2381f';x.lineWidth=3;x.setLineDash([7,6]);x.beginPath();
+ for(const[c1,r1,c2,r2]of[[3,0,5,2],[5,0,3,2]]){const a=Z(r1,c1),b=Z(r2,c2);x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1])}x.stroke();x.setLineDash([]);
+ x.font='700 11px sans-serif';x.fillStyle='rgba(60,30,10,.55)';x.textAlign='left';
+ for(let i=0;i<8;i++){x.fillText('abcdefgh'[flip?7-i:i],i*S+S-11,634);x.fillText(flip?i+1:8-i,5,i*S+12)}
+ if(last){rr(last.fr,last.fc,'rgba(255,225,40,.5)');rr(last.tr,last.tc,'rgba(255,225,40,.5)')}
+ if(chk){const k=G.turn=='w'?'wK':'rG';for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(G.b[r][c]==k){const[a,b]=Z(r,c),g=x.createRadialGradient(a,b,4,a,b,50+6*Math.sin(t*9));
+  g.addColorStop(0,'rgba(255,40,40,.95)');g.addColorStop(1,'rgba(255,40,40,0)');x.fillStyle=g;x.fillRect(a-60,b-60,120,120)}}
+ if(sel)rr(sel[0],sel[1],'rgba(40,200,100,'+(.55+.15*Math.sin(t*6))+')');
+ const sk=an?an.it.map(i=>i.b[0]*8+i.b[1]):[],k=an?Math.min(1,Math.max(0,(T-an.t0)/an.dur)):0;
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=G.b[r][c];if(!p||sk.includes(r*8+c))continue;const[a,b]=Z(r,c),o={sd:r*7+c,lf:2+2*Math.sin(t*3+r*1.3+c*.7)};
+  if(sel&&sel[0]==r&&sel[1]==c)o.lf=10+3*Math.sin(t*8);
+  if(winSide&&p[0]==winSide)o.lf=Math.abs(Math.sin(t*6+c))*14;
+  if(sq&&sq.r==r&&sq.c==c){const d=(T-sq.t)/1000;if(d<.4){const e=Math.exp(-d*9)*Math.cos(d*28)*.22;o.sx=1+e;o.sy=1-e}}
+  piece(p,a,b,o)}
+ if(an){if(an.cap){const q=an.cap,[a,b]=Z(q.r,q.c),s=k>.7?Math.max(0,1-(k-.7)/.3):1;piece(q.p,a,b,{sx:s,sy:s,sd:1})}
+  for(const i of an.it){const e=E(k),[a,b]=Z(i.a[0]+(i.b[0]-i.a[0])*e,i.a[1]+(i.b[1]-i.a[1])*e),s=Math.sin(Math.PI*k);
+   piece(i.p,a,b,{lf:i.h*s+2,sx:1-.07*s,sy:1+.1*s,sd:3})}}
+ for(const m of mv){const[a,b]=Z(m.tr,m.tc);x.beginPath();if(G.b[m.tr][m.tc]){x.arc(a,b,36+3*Math.sin(t*8),0,7);x.lineWidth=5;x.strokeStyle='rgba(230,50,70,.9)';x.stroke()}
+  else{x.arc(a,b,11+2.5*Math.sin(t*8+m.tr+m.tc),0,7);x.fillStyle='rgba(30,170,90,.9)';x.fill();x.lineWidth=3;x.strokeStyle='#fff';x.stroke()}}
+ for(const p of PT){x.globalAlpha=Math.min(1,p.l*2);x.fillStyle=p.c;
+  if(p.st){x.font=p.s*2+'px serif';x.textAlign='center';x.fillText('★',p.x,p.y)}else{x.beginPath();x.arc(p.x,p.y,p.s*.5,0,7);x.fill()}}x.globalAlpha=1}
+function burst(X,Y,n,cs,v,st){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=v*(.4+Math.random());PT.push({x:X,y:Y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-v*.4,l:1,d:.8+Math.random()*.5,c:cs[i%cs.length],s:6+Math.random()*8,st})}}
+function land(a){const m=a.m,[X,Y]=Z(m.tr,m.tc);sq={r:m.tr,c:m.tc,t:performance.now()};
+ if(a.cap){shake=sq.t;burst(X,Y,16,C,260,0);burst(X,Y,8,['#ffd23f','#fff'],200,1)}else burst(X,Y+24,5,['#fff'],70,0)}
+function loop(n){T=n;$('sy').style.display=on?'':'none';const dt=Math.min(.05,(n-lt)/1000);lt=n;
+ if(an&&n-an.t0>=an.dur){const a=an;an=null;land(a);fin();if(Q.length&&!over)play(...Q.shift())}
+ if(winSide&&Math.random()<.4)PT.push({x:Math.random()*640,y:-10,vx:(Math.random()-.5)*60,vy:60+Math.random()*80,g:30,l:1,d:3.5,c:C[Math.random()*5|0],s:5+Math.random()*5,st:0});
+ for(const p of PT){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.g||500)*dt;p.l-=dt/p.d}PT=PT.filter(p=>p.l>0);
+ draw();requestAnimationFrame(loop)}
+// ---- điều khiển ----
+function stat(){if(over)return;chk=ck(G,G.turn);
+ $('st').innerHTML=(on?'Bạn: <b>'+NM[my]+'</b> — '+(G.turn==my?'đến lượt bạn':'đối thủ đang đi')+'<br>':'')+'Lượt: <b>'+NM[G.turn]+'</b>'+(chk?' <b style="color:#e0243a">⚠ CHIẾU!</b>':'')}
+function fin(){if(all(G).length)return stat();over=true;const t=G.turn,ch=ck(G,t);chk=ch;let w=null;
+ if(ch)w=t=='w'?'r':'w';else if(t=='r')w='w';winSide=w;
+ $('st').innerHTML=w?'🏆 <b>'+NM[w]+'</b> thắng'+(ch?' (chiếu hết)':' (đối phương hết nước đi)'):'🤝 Hòa (hết nước đi nhưng không bị chiếu)'}
+// phát animation nước đi; s = trạng thái do host gửi (máy khách dùng để đồng bộ)
+function play(m,s){if(an){Q.push([m,s]);return}
+ const p=G.b[m.fr][m.fc],cp=G.b[m.tr][m.tc],d=Math.max(Math.abs(m.tr-m.fr),Math.abs(m.tc-m.fc)),
+ it=[{p,a:[m.fr,m.fc],b:[m.tr,m.tc],h:/[NH]/.test(p[1])?46:(p=='rC'&&cp?34:14)}];
+ if(m.sp=='cK')it.push({p:'wR',a:[7,7],b:[7,5],h:14});if(m.sp=='cQ')it.push({p:'wR',a:[7,0],b:[7,3],h:14});
+ G=s||ap(G,m);last=m;sel=null;mv=[];pend=0;chk=false;
+ an={it,cap:cp&&{p:cp,r:m.tr,c:m.tc},t0:performance.now(),dur:320+55*Math.min(d,6),m}}
+// offline/host: tự thực hiện; máy khách: gửi yêu cầu cho host, chờ host phát lại nước đi
+function go(m){if(!on||isHost){play(m);if(on)conn.send({t:'m',m,s:JSON.stringify(G)})}
+ else{pend=1;sel=null;mv=[];conn.send({t:'q',m:{fr:m.fr,fc:m.fc,tr:m.tr,tc:m.tc}})}}
+function hq(d){if(!G||over||G.turn==my)return;if(an)return setTimeout(()=>hq(d),40);
+ const m=all(G).find(l=>l.fr==d.m.fr&&l.fc==d.m.fc&&l.tr==d.m.tr&&l.tc==d.m.tc);
+ if(m){play(m);conn.send({t:'m',m,s:JSON.stringify(G)})}else conn.send({t:'y',s:JSON.stringify(G)})}
+cv.onclick=e=>{if(!G||over||an||pend)return;const R=cv.getBoundingClientRect(),W=cv.clientWidth,H=cv.clientHeight;
+ let c=Math.floor((e.clientX-R.left-cv.clientLeft)/W*8),r=Math.floor((e.clientY-R.top-cv.clientTop)/H*8);if(c<0||c>7||r<0||r>7)return;if(flip){r=7-r;c=7-c}
+ if(on&&G.turn!=my)return;const m=mv.find(m=>m.tr==r&&m.tc==c);if(sel&&m)return go(m);
+ const p=G.b[r][c];if(p&&p[0]==G.turn){sel=[r,c];mv=lg(G,r,c)}else{sel=null;mv=[]}};
+function newGame(){G={b:init(),turn:'w',cr:{K:1,Q:1}};sel=null;mv=[];last=null;over=false;an=null;Q=[];PT=[];sq=null;winSide=null;pend=0;flip=on&&my=='r';hide();stat()}
+function flipB(){if(on)return;flip=!flip}
+function newBtn(){if(!on)newGame();else if(isHost)pick();else alert('Chỉ chủ phòng mới bắt đầu ván mới.')}
+// ---- menu / online ----
+const DEC=['♞','傌','♛','帥','♟','炮','♜','俥'];
+function show(h){$('ov').innerHTML=DEC.map((d,i)=>'<i class="fl" style="left:'+(4+i*12)+'%;animation-delay:'+(-i*1.3)+'s;animation-duration:'+(8+i%3*3)+'s">'+d+'</i>').join('')+'<div class="card">'+h+'</div>';$('ov').className=''}
+function hide(){$('ov').className='h'}
+function menu(){show('<h2>♞ Cờ Vua ⚔ Cờ Tướng 傌</h2><button onclick="off()">🖥️ Chơi offline (cùng 1 máy)</button><button onclick="host()">🌐 Tạo phòng (Host)</button><button onclick="joinUI()">🔑 Vào phòng bằng mã</button><small>Chế độ online cần internet (PeerJS).</small>'+(G?'<button onclick="hide()">Đóng</button>':''))}
+function off(){on=false;if(conn)conn.close();conn=null;newGame()}
+function help(){show('<h3>Bố cục & luật</h3><div style="text-align:left;font-size:14px;line-height:1.55">• Bàn 8×8 như cờ vua, Trắng đi trước.<br>• Cờ Tướng có <b>17 quân</b> (6 Tốt) để bù cho Hậu và nước đi 2 ô của Tốt cờ vua.<br>• Tướng/Sĩ chỉ đi trong cung (cột d–f, 3 hàng trên). Tượng đi chéo 2 ô, bị chặn mắt, không qua sông. Mã bị cản chân. Pháo di chuyển như Xe, ăn bằng cách nhảy qua đúng 1 quân. Tốt đi 1 ô tiến, qua sông (sang nửa dưới) được đi ngang.<br>• Cờ Vua: nhập thành, phong Hậu tự động.<br>• Chiếu hết là thua. Hết nước đi mà không bị chiếu: Cờ Tướng thua, Cờ Vua hòa.</div><button onclick="hide()">Đã hiểu</button>')}
+function pick(){show('<h3>Chọn bên của bạn</h3><button onclick="choose(\'w\')">♔ Cờ Vua (Trắng, đi trước)</button><button onclick="choose(\'r\')">帥 Cờ Tướng (Đỏ)</button>')}
+function choose(s){my=s;conn.send({t:'start',host:s});newGame()}
+function wire(c){c.on('data',d=>{
+  if(d.t=='start'){my=d.host=='w'?'r':'w';newGame()}
+  else if(d.t=='m')play(d.m,JSON.parse(d.s))
+  else if(d.t=='q'&&isHost)hq(d)
+  else if(d.t=='y'){G=JSON.parse(d.s);sel=null;mv=[];an=null;Q=[];pend=0;stat()}
+  else if(d.t=='sy?'&&isHost&&my)c.send({t:'sy!',s:JSON.stringify(G),h:hs(G),side:my})   // khách xin đối chiếu -> host trả trạng thái chuẩn
+  else if(d.t=='sy!'&&!isHost)syApply(d)                                                  // khách nhận trạng thái chuẩn từ host
+  else if(d.t=='sy#'&&isHost){clearTimeout(syT);toast(d.ok?'✅ Hai bên đã khớp nhau':'🔄 Đã đồng bộ lại máy đối thủ theo bàn cờ của bạn')}});
+ c.on('close',()=>{if(on&&!over){over=true;$('st').innerHTML='⚠ Đối thủ đã thoát'}})}
+// ---- đối chiếu / đồng bộ (host là bên chuẩn, vì mọi nước đi đều do host xác nhận) ----
+let syT=0,tT=0;
+const hs=s=>{const t=s.b.map(r=>r.map(p=>p||'.').join()).join('/')+s.turn+s.cr.K+s.cr.Q;let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h};
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(tT);tT=setTimeout(()=>e.style.display='none',3500)}
+function syncBtn(){if(!on||!conn||!G)return;if(!conn.open)return toast('⚠ Mất kết nối với đối thủ, hãy thử lại sau ít giây');
+ if(!my)return toast('Ván chưa bắt đầu');
+ toast('⏳ Đang đối chiếu…');clearTimeout(syT);syT=setTimeout(()=>toast('⚠ Chưa nhận được phản hồi, mạng vẫn đang nghẽn. Bấm lại sau ít giây'),6000);
+ if(isHost)conn.send({t:'sy!',s:JSON.stringify(G),h:hs(G),side:my,push:1});else conn.send({t:'sy?',h:hs(G)})}
+function syApply(d){clearTimeout(syT);const same=hs(G)==d.h,was=pend;
+ if(!same){G=JSON.parse(d.s);an=null;Q=[];sel=null;mv=[];pend=0;over=false;winSide=null;last=null;my=d.side=='w'?'r':'w';flip=my=='r';hide();fin();
+  toast('🔄 Đã đồng bộ lại theo chủ phòng')}
+ else{if(was){pend=0;toast('✅ Bàn cờ khớp. Nước đi của bạn chưa tới nơi, hãy đi lại')}else toast('✅ Hai bên đã khớp nhau')}
+ if(d.push)conn.send({t:'sy#',ok:same})}
+function host(){if(typeof Peer=='undefined')return show('Không tải được PeerJS (cần internet).<button onclick="menu()">Quay lại</button>');
+ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',code=[...Array(5)].map(()=>A[Math.random()*A.length|0]).join('');
+ show('Đang tạo phòng…');if(peer)peer.destroy();isHost=true;peer=new Peer('cvx'+code);
+ peer.on('open',()=>show('<div>Mã phòng của bạn</div><div class="code">'+code+'</div><p>Gửi mã này cho bạn bè và chờ kết nối…</p><button onclick="menu()">Huỷ</button>'));
+ peer.on('error',e=>{if(e.type=='unavailable-id')host();else show('Lỗi: '+e.type+'<button onclick="menu()">Quay lại</button>')});
+ peer.on('connection',c=>{if(conn&&conn.open)return c.close();conn=c;wire(c);const go=()=>{on=true;pick()};c.open?go():c.on('open',go)})}
+function joinUI(){show('<h3>Nhập mã phòng</h3><input id="ci" maxlength="5" placeholder="ABCDE"><button onclick="join()">Kết nối</button><button onclick="menu()">Quay lại</button>')}
+function join(){if(typeof Peer=='undefined')return show('Không tải được PeerJS (cần internet).<button onclick="menu()">Quay lại</button>');
+ const code=$('ci').value.trim().toUpperCase();show('Đang kết nối…');if(peer)peer.destroy();isHost=false;peer=new Peer();
+ peer.on('open',()=>{conn=peer.connect('cvx'+code,{reliable:true});wire(conn);conn.on('open',()=>{on=true;show('✅ Đã kết nối! Đợi chủ phòng chọn bên…')})});
+ peer.on('error',e=>show('Không vào được phòng ('+e.type+')<button onclick="joinUI()">Thử lại</button>'))}
+newGame();menu();requestAnimationFrame(n=>{lt=n;loop(n)});
+</script></body></html>
